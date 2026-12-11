@@ -12,7 +12,9 @@ for unit in fs-resize.service fs-resize.target archr-roms-migrate.service archr-
     ln -sfn /dev/null "$root/etc/systemd/system/$unit"
 done
 # The resize script can also be called directly, bypassing systemd masks.
-mv -- "$root/usr/lib/archr/fs-resize" "$root/usr/lib/archr/fs-resize.multiboot-disabled"
+if ! grep -qF 'Filesystem resizing disabled in R36S multiboot' "$root/usr/lib/archr/fs-resize"; then
+    mv -f -- "$root/usr/lib/archr/fs-resize" "$root/usr/lib/archr/fs-resize.multiboot-disabled"
+fi
 chmod a-x "$root/usr/lib/archr/fs-resize.multiboot-disabled"
 cat > "$root/usr/lib/archr/fs-resize" <<'GUARD'
 #!/bin/sh
@@ -22,7 +24,9 @@ GUARD
 chmod 0755 "$root/usr/lib/archr/fs-resize"
 # Also guard direct invocation from UI/CLI (including attempts to arm a migration).
 if [[ -f "$root/usr/bin/archr-roms-migrate" ]]; then
-    mv -- "$root/usr/bin/archr-roms-migrate" "$root/usr/bin/archr-roms-migrate.multiboot-disabled"
+    if ! grep -qF 'ROMs migration disabled in R36S multiboot' "$root/usr/bin/archr-roms-migrate"; then
+        mv -f -- "$root/usr/bin/archr-roms-migrate" "$root/usr/bin/archr-roms-migrate.multiboot-disabled"
+    fi
     chmod a-x "$root/usr/bin/archr-roms-migrate.multiboot-disabled"
     cat > "$root/usr/bin/archr-roms-migrate" <<'GUARD'
 #!/bin/sh

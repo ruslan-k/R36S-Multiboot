@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Reinstating multiboot safeguards and verifying boot assets...
+When = PostTransaction
+Exec = /usr/local/lib/r36s-multiboot/ota-check.sh post

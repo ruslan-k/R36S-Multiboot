@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Verifying private multiboot filesystems before package update...
+When = PreTransaction
+Exec = /usr/local/lib/r36s-multiboot/ota-check.sh pre
+AbortOnFail

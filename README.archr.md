@@ -30,7 +30,7 @@ Default boot: first profile. Y = Arch R, A = andr36oid, Fn+Y = sticky Arch R. `A
 - Source attached read-only; copy filesystems only, never its MBR, partition table or loader. Grow storage offline. Randomize UUIDs and bind boot/root/storage by UUID. Reject unexpected source layout and kernel format.
 - Explicit U-Boot booti loads Arch R kernel, original R36S DTB and owner-supplied panel overlay. Actual U-Boot compatibility is not yet verified.
 - Remove resize/migration markers, mask systemd maintenance units, block direct resize and ROM migration. Keep ROMs on private ext4 storage. No automatic expansion or EZSTORAGE sharing.
-- **Do not use native OTA, ROM migration, or other partition maintenance:** OTA can replace guards or boot files. Rebuild the image for updates. Common U-Boot and existing Android profile remain unchanged. Inherited builder behavior still needs review.
+- Native Arch R pacman-based updates (including the Settings updater and signed offline package bundles) are the intended update path. Experimental: no real-device transaction validated. Legacy image updates, ROM migration, and raw bootloader writes remain unsupported.
 
 ## Acceptance gates
 1. Host tests and syntax checks pass.
@@ -39,3 +39,11 @@ Default boot: first profile. Y = Arch R, A = andr36oid, Fn+Y = sticky Arch R. `A
 4. Dual boot: cold boot A, Y, A; verify independent storage and sticky selection. Check partition table before and after each first boot. Stop on unexpected resizing or boot failure; preserve logs.
 
 Sources: [Arch R v3.2.0](https://github.com/archr-linux/Arch-R/tree/v3.2.0), [original boot script](https://github.com/archr-linux/Arch-R/blob/v3.2.0/projects/ArchR/devices/RK3326/packages/u-boot/config/original_boot.ini), [resize script](https://github.com/archr-linux/Arch-R/blob/v3.2.0/projects/ArchR/packages/sysutils/busybox/scripts/fs-resize), [upstream builder](https://github.com/jackomix/R36S-Multiboot/blob/main/buildimg.sh).
+
+## Update compatibility (experimental)
+
+Arch R v3.2.0 uses pacman for native online and offline bundle updates. The upstream 90-archr-flash-sync hook updates only KERNEL and existing DTBs in the private /flash. Our local pre-transaction hook verifies the actual mounted filesystem UUIDs and boot manifest, and the post-transaction hook reinstates resize/migration guards and independently checks kernel/DTB synchronization. A post-hook failure is not a rollback: do not reboot until corrected. The initramfs mount-storage.sh override disables the legacy image update path (which otherwise calls a script that writes U-Boot to the physical disk). Do not put legacy images into /storage/.update or update U-Boot from either OS. A future upstream initramfs that drops the mount-storage.sh interface requires revalidation.
+
+Android: current builder uses a March 2026 image and relocated Android partitions. The newer andr36oid upstream updater stages an entire image and reboots into an independent installer. Its current on-device layout and installer are not adapted here. Do not run Android firmware OTA or firmware hotfixes on a multiboot card until the installer has an explicit relocated-partition mode. Ordinary app updates are separate from firmware OTA. No claim of safe Android firmware updates is made.
+
+Acceptance: record partition table and raw bootloader hashes on a spare card before and after a native Arch R update; verify all UUIDs and boot assets, then cold-boot both OSes. Repeat for a kernel update and an offline package bundle. Verify that a legacy staged image is not consumed, including after a kernel update. Host tests do not establish power-loss recovery or prove future upstream packages cannot change the update contract.

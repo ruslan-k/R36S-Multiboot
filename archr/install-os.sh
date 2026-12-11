@@ -82,6 +82,14 @@ PY
     boot_uuid=$(sudo blkid -p -s UUID -o value "$archr_boot_dev")
     root_uuid=$(sudo blkid -p -s UUID -o value "$archr_root_dev")
     storage_uuid=$(sudo blkid -p -s UUID -o value "$archr_storage_dev")
+    # Install persistent local pacman hooks and the initramfs legacy-update guard.
+    localdir="$rmnt/usr/local/lib/r36s-multiboot"
+    sudo install -d "$localdir" "$rmnt/etc/pacman.d/hooks"
+    sudo install -m 0755 ./guard-storage.sh ./ota/ota-check.sh "$localdir/"
+    sudo install -m 0644 ./ota/mount-storage.sh "$localdir/"
+    sudo install -m 0644 ./ota/mount-storage.sh "$bm/mount-storage.sh"
+    sudo install -m 0644 ./ota/98-multiboot-pre.hook ./ota/99-multiboot-post.hook "$rmnt/etc/pacman.d/hooks/"
+    printf '%s\n' "$boot_uuid" "$root_uuid" "$storage_uuid" | sudo tee "$localdir/uuids" "$bm/.r36s-multiboot" >/dev/null
     # 165 is upstream's R36S ADC range midpoint; override with measured value if needed.
     python3 ./render-boot.py ./boot.archr.ini "$tmpmnts/boot.archr.ini" "$archr_boot_part" "$boot_uuid" "$root_uuid" "$storage_uuid" "${ARCHR_HWID_ADC:-165}"
     sudo cp -- "$tmpmnts/boot.archr.ini" "$ImgBootMnt/boot.archr.ini"
