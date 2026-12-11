@@ -123,6 +123,18 @@ if [[ $# -eq 0 && "$1" != "testoses" && -t 0 ]]; then
     done
 fi
 
+# Validate inputs before touching the image or invoking partitioning tools.
+declare -A used_buttons=()
+for os in "${SELECTED_OSES[@]}"; do
+    [[ "$os" =~ ^[a-zA-Z0-9_-]+$ && -f "$os/bootbutton" && -f "$os/install-os.sh" ]] || { echo "Invalid OS: $os" >&2; exit 1; }
+    btn=$(tr -d '\r\n ' < "$os/bootbutton")
+    case "$btn" in b12|b13|b15|b14|b7|b6|b2|b5|d12|d9) ;; *) echo "Invalid button for $os" >&2; exit 1;; esac
+    [[ ! -v "used_buttons[$btn]" ]] || { echo "Duplicate boot button: $btn ($os and ${used_buttons[$btn]})" >&2; exit 1; }
+    used_buttons[$btn]=$os
+    if [[ "$os" = archr ]]; then
+        [[ ${ARCHR_PANEL_DTBO:-} = /* && -f "$ARCHR_PANEL_DTBO" ]] || { echo 'Set ARCHR_PANEL_DTBO to your working original R36S overlay' >&2; exit 1; }
+    fi
+done
 say "Building image with OSes: ${SELECTED_OSES[@]}"
 
 # --- Build Phase ---
@@ -160,7 +172,7 @@ function newpart {
     [[ "$2" == "fat" ]] && local type=fat32 || local type=$2
     [[ "$2" == "exfat" ]] && type=fat32
 
-    sudo parted -s "${BuildingImgFullPath}" mkpart $ptype $type ${start}MiB ${end}MiB || true
+    sudo parted -s "${BuildingImgFullPath}" mkpart $ptype $type ${start}MiB ${end}MiB || exit 1
     refreshBuildimg
     
     local loop_base=$(basename "${ImgLodev}")
@@ -177,6 +189,7 @@ function newpart {
         sleep 1
     done
 
+    [[ -b "$target_dev" ]] || { echo "Missing partition $target_dev" >&2; exit 1; }
     echo "► formatting ${target_dev}"
     nextpartstart=${end}
 
@@ -185,19 +198,19 @@ function newpart {
         local fat_label="${3:-boot}"
         fat_label="${fat_label:0:11}"
         echo "► format as fat with label ${fat_label}"
-        sudo mkfs.vfat -F 32 -n "${fat_label}" "${target_dev}"
+        sudo mkfs.vfat -F 32 -n "${fat_label}" "${target_dev}" || exit 1
     fi
 
     if [[ "$2" == "exfat" ]]
     then
         echo "► format as exfat with label ${3:-storage}"
-        sudo mkfs.exfat ${3:+-L "$3"} "${target_dev}"
+        sudo mkfs.exfat ${3:+-L "$3"} "${target_dev}" || exit 1
     fi
 
     if [[ "$2" == "ext4" ]]
     then
         echo "► format as ext4 with label ${3:-root}"
-        sudo mkfs.ext4 ${3:+-L "$3"} "${target_dev}"
+        sudo mkfs.ext4 ${3:+-L "$3"} "${target_dev}" || exit 1
     fi
     sync
     [[ "$3" == "returndev" ]] && return "${target_dev}" || true

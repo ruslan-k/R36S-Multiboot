@@ -1,0 +1,17 @@
+name: Arch R multiboot host tests
+on:
+  push:
+    paths: ['archr/**', 'tests/test_archr*', 'buildimg.sh', '.github/workflows/archr-checks.yml']
+  pull_request:
+    paths: ['archr/**', 'tests/test_archr*', 'buildimg.sh', '.github/workflows/archr-checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_archr_multiboot.py
+      - run: bash tests/test_archr_guards.sh
+      - run: bash -n buildimg.sh
