@@ -1,0 +1,9 @@
+**/*.img
+**/*.img.*
+*.tmp
+tmp/
+dl/
+work/
+out/
+__pycache__/
+*.pyc

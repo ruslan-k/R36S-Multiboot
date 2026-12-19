@@ -1,0 +1,58 @@
+#!/bin/sh
+# Switch the default OS in R36S GPT Multiboot from inside Arch-R.
+# Usage: multiboot-select <archr|android|status> [--reboot]
+set -eu
+
+BOOT_DIR="${MULTIBOOT_BOOT_DIR:-/flash}"
+DEFAULT_FILE="${BOOT_DIR}/multiboot-default.txt"
+
+usage() {
+    echo "Usage: $0 <archr|android|status> [--reboot]" >&2
+    exit 1
+}
+
+[ $# -ge 1 ] || usage
+ACTION="$1"
+REBOOT=0
+[ "${2:-}" = "--reboot" ] && REBOOT=1
+
+case "$ACTION" in
+    status)
+        if [ -f "$DEFAULT_FILE" ]; then
+            cat "$DEFAULT_FILE"
+        else
+            echo "mb_default=archr (unset)"
+        fi
+        exit 0
+        ;;
+    archr|android)
+        ;;
+    *)
+        usage
+        ;;
+esac
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Must run as root" >&2
+    exit 1
+fi
+
+WAS_RO=0
+if awk -v d="$BOOT_DIR" '$2 == d && $4 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' /proc/mounts; then
+    WAS_RO=1
+    mount -o remount,rw "$BOOT_DIR"
+fi
+
+printf 'mb_default=%s\n' "$ACTION" > "$DEFAULT_FILE"
+sync
+
+if [ "$WAS_RO" -eq 1 ]; then
+    mount -o remount,ro "$BOOT_DIR"
+fi
+
+echo "Default OS set to: $ACTION"
+if [ "$REBOOT" -eq 1 ]; then
+    echo "Rebooting..."
+    sync
+    reboot
+fi
